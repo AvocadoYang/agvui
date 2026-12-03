@@ -72,6 +72,33 @@ function withAction<T extends { action_process?: unknown }>(obj: T): T {
   return { ...obj, action_process: actions, action_params: params }
 }
 
+/**
+ * vehicle_status.abnormal_feedback → 訊息陣列（空陣列 = 無異常）。
+ * 車端格式不固定：空字串、單一訊息字串、陣列，或把 list 轉成字串（JSON "[\"a\"]"、Python "['a', 'b']"、空的 "[]"）
+ */
+export function normalizeAbnormalFeedback(v: unknown): string[] {
+  const out: string[] = []
+  const add = (x: unknown) => {
+    if (x == null) return
+    if (Array.isArray(x)) return x.forEach(add)
+    if (typeof x !== 'string') return add(String(x))
+    const s = x.trim()
+    if (!s || s === '[]' || s === 'None' || s === 'null') return
+    if (s.startsWith('[') && s.endsWith(']')) {
+      try {
+        return add(JSON.parse(s))
+      } catch {
+        // Python 的 str(list)：單引號 / 雙引號字串
+        const items = [...s.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1] ?? m[2])
+        if (items.length) return items.forEach(add)
+      }
+    }
+    if (!out.includes(s)) out.push(s)
+  }
+  add(v)
+  return out
+}
+
 function parseJsonString<T>(raw: StdString): T | undefined {
   try {
     return JSON.parse(raw.data) as T
@@ -119,7 +146,10 @@ export const TOPICS = {
   vehicleStatus: {
     name: '/kenmec_fork/vehicle_status',
     messageType: 'std_msgs/String',
-    parse: (raw) => parseJsonString<VehicleStatus>(raw),
+    parse: (raw) => {
+      const v = parseJsonString<VehicleStatus>(raw)
+      return v && { ...v, abnormal_feedback: normalizeAbnormalFeedback(v.abnormal_feedback) }
+    },
   } satisfies TopicDef<StdString, VehicleStatus | undefined>,
 
   /** actionlib feedback：feedback 若包成 feedback_json 字串就先解析，解析失敗的訊息略過 */

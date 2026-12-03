@@ -288,8 +288,8 @@ export interface VehicleStatus {
   battery_below_35_percent: boolean
   /** 電池工作溫度是否正常 */
   battery_temperature_normal: boolean
-  /** 異常回饋，空字串 = 無異常 */
-  abnormal_feedback: string
+  /** 異常回饋訊息（topics.ts 已統一成陣列，空陣列 = 無異常；車端可能送字串、陣列或 "[]" 這種轉成字串的 list） */
+  abnormal_feedback: string[]
   [key: string]: unknown
 }
 

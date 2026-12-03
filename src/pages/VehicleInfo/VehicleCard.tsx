@@ -57,7 +57,7 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleStatus | null }) {
   const missionWarning = feedback?.feedback.warning_msg || readStatus?.info?.warning_msg
   const errors = [
     ...(positionOk === false ? [t(`vehicle.checksOff.${POSITION_CHECK.key}`)] : []),
-    ...(vehicle?.abnormal_feedback ? [vehicle.abnormal_feedback] : []),
+    ...(vehicle?.abnormal_feedback ?? []),
   ]
   const warnItems = [
     ...errorWarnings(errorInfo),
