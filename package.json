@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "mock:ros": "node scripts/mock-rosbridge.mjs"
+    "mock:ros": "sh scripts/mock-ros-docker.sh"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

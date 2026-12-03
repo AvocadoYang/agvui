@@ -15,6 +15,9 @@
 欄位對照：src/ros/types.ts、src/cheat_sheet/*.jsonc
 
 用法：
+  # ROS 跑在 docker 容器（預設 ros-noetic）裡、本機沒裝 ROS：
+  npm run mock:ros -- --action S                       # 參數同下，會在容器裡執行
+
   source /opt/ros/noetic/setup.zsh
   source ~/cor_ws/devel/setup.zsh      # 有 kenmec_fork_socket 才能發 mission feedback，沒有會自動略過
   /usr/bin/python3 scripts/mock_ros.py                 # 每 0.5 秒發一次，全部正常
@@ -27,6 +30,11 @@
   /usr/bin/python3 scripts/mock_ros.py --action F,B,clamp          # 依序輪播
   /usr/bin/python3 scripts/mock_ros.py --action all --step 3       # 所有動作輪播
   /usr/bin/python3 scripts/mock_ros.py --action list               # 列出可用的動作代碼
+
+  # 讓指定設備顯示未連線 / 未啟動（可跟其他參數一起用）
+  /usr/bin/python3 scripts/mock_ros.py --off lidar3d,baffle          # 3D 光達、擋板未啟動
+  /usr/bin/python3 scripts/mock_ros.py --off all                     # 全部斷線
+  /usr/bin/python3 scripts/mock_ros.py --off list                    # 列出可用的設備代碼
 
   # 固定送出 N 則 error_info warning（看警告清單用，可跟其他參數一起用）
   /usr/bin/python3 scripts/mock_ros.py --warnings 8
@@ -95,6 +103,40 @@ def build_steps(spec):
     if unknown or not codes:
         raise SystemExit(f"未知的動作代碼：{', '.join(unknown) or '(空)'}；可用：{', '.join(ACTIONS)}")
     return [(c, *ACTIONS[c]) for c in codes]
+
+
+# --off 可用的設備（key 對照 src/pages/VehicleInfo/checks.ts）：
+# key -> (說明, vehicle_status 要改的 [(路徑, 值)], io_info 要改的 [(路徑, 值)])
+DEVICES = {
+    "position": ("定位", [(["vehicle_connected_and_position_correct"], False)], []),
+    "chargingStation": ("充電站", [(["charging_station_connected"], False)], []),
+    "firmware": ("韌體", [(["firmware_status_connected"], False)], [(["heartBeatSignal"], 1)]),
+    "lidar2dFront": ("前方 2D 光達", [(["front_2d_lidar", "enable_2d_lidar"], False)], [(["lidar", "enable_2d_lidar"], 0)]),
+    "lidar2dRear": ("後方 2D 光達", [(["rear_2d_lidar", "enable_2d_lidar"], False)], [(["lidar", "enable_rear_2d_lidar"], 0)]),
+    "lidar3d": ("3D 光達", [(["front_3d_lidar_enabled"], False)], []),
+    "forkTip": ("杈尖傳感器", [(["fork_tip", "enable_tip"], False)], [(["enable_tip"], 0)]),
+    "baffle": ("擋板", [(["baffle", "enable_baffle"], False)], [(["enable_baffle"], 0)]),
+    "eStop": ("E-Stop", [(["e_stop_enabled"], False)], []),
+    "antiCollision": ("防撞邊條", [(["anti_collision_strip_enabled"], False)], []),
+    "batteryTemp": ("電池溫度", [(["battery_temperature_normal"], False)], []),
+    # 只在 io_info（詳細資訊頁）
+    "ultrasound": (
+        "超聲波（只有 io_info）",
+        [],
+        [(["enable_ultrasound"], 0), (["enable_ultrasound_front"], 0), (["enable_ultrasound_side"], 0)],
+    ),
+}
+
+
+def parse_off(spec):
+    """--off 參數 → 設備 key 清單"""
+    if not spec:
+        return []
+    keys = list(DEVICES) if spec == "all" else [k.strip() for k in spec.split(",") if k.strip()]
+    unknown = [k for k in keys if k not in DEVICES]
+    if unknown or not keys:
+        raise SystemExit(f"未知的設備代碼：{', '.join(unknown) or '(空)'}；可用：{', '.join(DEVICES)}")
+    return keys
 
 
 MISSION_NAMES = ["A01", "B03", "C07"]
@@ -186,6 +228,7 @@ class MockRos:
     def __init__(self, args):
         self.args = args
         self.steps = build_steps(args.action) if args.action else STEPS
+        self.off = parse_off(args.off)
         # 第一個有任務的步驟 = 新的一輪任務開始
         self.first_mission_step = next(i for i, step in enumerate(self.steps) if step[0])
         self.start = rospy.get_time()
@@ -234,6 +277,9 @@ class MockRos:
     def vehicle_status(self, elapsed):
         msg = copy.deepcopy(VEHICLE_NORMAL)
         msg["battery_below_35_percent"] = self.battery < 35
+        for key in self.off:
+            for path, value in DEVICES[key][1]:
+                set_path(msg, path, value)
         if self.args.demo:
             path, value, text = rotate(VEHICLE_FAULTS, elapsed, 5)
             if path:
@@ -292,6 +338,9 @@ class MockRos:
                 "current_clamp": 0,
             },
         }
+        for key in self.off:
+            for path, value in DEVICES[key][2]:
+                set_path(msg, path, value)
         if self.args.demo:
             alarm = rotate(IO_ALARMS, elapsed, 7)
             if alarm:
@@ -487,7 +536,18 @@ def main():
         help="只模擬指定動作，逗號分隔（例：S 或 F,B,clamp），all = 全部輪播，list = 列出代碼",
     )
     parser.add_argument("--warnings", type=int, default=0, metavar="N", help="固定送出 N 則 error_info warning")
+    parser.add_argument(
+        "--off",
+        metavar="DEVICES",
+        help="讓指定設備顯示未連線 / 未啟動，逗號分隔（例：lidar3d,baffle），all = 全部，list = 列出代碼",
+    )
     args = parser.parse_args(rospy.myargv()[1:])
+
+    if args.off == "list":
+        for key, (desc, _, _) in DEVICES.items():
+            print(f"  {key:<16}{desc}")
+        return
+    parse_off(args.off)  # 先檢查代碼
 
     if args.action == "list":
         for code, (_, _, _, _, desc) in ACTIONS.items():
@@ -500,7 +560,8 @@ def main():
     mock = MockRos(args)
     rospy.loginfo(
         f"mock_ros 開始發送：每 {args.interval}s，步驟 {args.step}s，demo={args.demo}，"
-        f"動作={','.join(s[0] for s in mock.steps if s[0]) if args.action else '預設劇本'}"
+        f"動作={','.join(s[0] for s in mock.steps if s[0]) if args.action else '預設劇本'}，"
+        f"未連線={','.join(mock.off) or '無'}"
     )
 
     rate = rospy.Rate(1.0 / args.interval)

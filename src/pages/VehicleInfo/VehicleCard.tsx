@@ -13,7 +13,7 @@ import {
 import type { VehicleStatus } from '../../ros/types'
 import { batteryColor } from '../../utils/battery'
 import { errorWarnings } from '../../utils/errorInfo'
-import { DEVICE_CHECKS, failedChecks, POSITION_CHECK } from './checks'
+import { DEVICE_CHECKS, POSITION_CHECK } from './checks'
 import { ForkliftAnimation } from './ForkliftAnimation'
 
 /** 移動類動作：顯示目的地 */
@@ -51,11 +51,12 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleStatus | null }) {
   const positionOk = vehicle ? POSITION_CHECK.ok(vehicle) : null
   const offline = !connected || vehicle == null || hasMission == null
 
-  // 警示：設備連線狀態有異常 + error_info 的 warning + 任務 warning（重複的訊息只留一筆）
-  // 紅（優先）：設備連線異常、異常回饋；黃：error_info / 任務的 warning
+  // 警示：定位異常、異常回饋 + error_info 的 warning + 任務 warning（重複的訊息只留一筆）
+  // 紅（優先）：定位異常、異常回饋；黃：error_info / 任務的 warning
+  // 設備斷線不觸發車輛圖示警示，只列在下方的異常回饋欄與設備狀態格
   const missionWarning = feedback?.feedback.warning_msg || readStatus?.info?.warning_msg
   const errors = [
-    ...failedChecks(vehicle).map((c) => t(`vehicle.checksOff.${c.key}`)),
+    ...(positionOk === false ? [t(`vehicle.checksOff.${POSITION_CHECK.key}`)] : []),
     ...(vehicle?.abnormal_feedback ? [vehicle.abnormal_feedback] : []),
   ]
   const warnItems = [

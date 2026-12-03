@@ -25,7 +25,3 @@ export const DEVICE_CHECKS: CheckDef[] = [
   { key: 'antiCollision', ok: (s) => s.anti_collision_strip_enabled },
   { key: 'batteryTemp', ok: (s) => s.battery_temperature_normal },
 ]
-
-/** 沒通過的檢查項目（含定位），車輛圖示警示用 */
-export const failedChecks = (s: VehicleStatus | null | undefined) =>
-  s ? [POSITION_CHECK, ...DEVICE_CHECKS].filter((c) => !c.ok(s)) : []
