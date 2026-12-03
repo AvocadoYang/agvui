@@ -13,11 +13,9 @@ import {
 import type { VehicleStatus } from '../../ros/types'
 import { batteryColor } from '../../utils/battery'
 import { errorWarnings } from '../../utils/errorInfo'
+import { moveDirection, visibleActions } from './actions'
 import { DEVICE_CHECKS, POSITION_CHECK } from './checks'
 import { ForkliftAnimation } from './ForkliftAnimation'
-
-/** 移動類動作：顯示目的地 */
-const MOVE_ACTIONS = new Set(['F', 'B', 'FH', 'BH'])
 
 /**
  * 車輛卡片：左邊車輛圖示，右邊模式、任務狀態、電量。
@@ -33,15 +31,17 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleStatus | null }) {
   const errorInfo = useErrorInfo()
   const writeStatus = useMissionWriteStatus()
 
-  // 目前動作：優先用 mission feedback，收不到時退回 read/status 的 info.action_process
-  // 後端任務結束後不會清空 action_process，所以只在 has_mission = true 時才採用
-  const action = hasMission
-    ? (feedback?.feedback.action_process || readStatus?.info?.action_process || '').trim() || null
-    : null
+  // 目前動作清單：優先用 mission feedback，收不到（或是空的）時退回 read/status 的 info.action_process
+  // 後端任務結束後不會清空 action_process，所以只在 has_mission = true 時才採用；wait 不顯示
+  const feedbackActions = feedback?.feedback.action_process ?? []
+  const actions = hasMission
+    ? visibleActions(feedbackActions.length ? feedbackActions : (readStatus?.info?.action_process ?? []))
+    : []
   // 移動中 → 目的地 = write/status 的 action.mission_status.end
-  const destination =
-    action && MOVE_ACTIONS.has(action) ? writeStatus?.action?.mission_status?.end?.trim() || null : null
-  const actionLabel = action ? t(`mission.actions.${action}`, { defaultValue: action }) : undefined
+  const destination = moveDirection(actions) ? writeStatus?.action?.mission_status?.end?.trim() || null : null
+  const actionLabel = actions.length
+    ? actions.map((a) => t(`mission.actions.${a}`, { defaultValue: a })).join(t('vehicle.listSeparator'))
+    : undefined
 
   const battery = io?.battery_info?.battery ?? null
   const charging = io ? Number(io.battery_info?.charging) !== 0 : false
@@ -74,7 +74,7 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleStatus | null }) {
       <div className="vc-top">
         <div className="vc">
           <ForkliftAnimation
-            action={action}
+            actions={actions}
             label={actionLabel}
             // ROS 斷線或 vehicle_status / has_mission 還沒進來 → 反灰；連上且沒任務 → 微跳動
             offline={offline}
@@ -103,8 +103,8 @@ export function VehicleCard({ vehicle }: { vehicle: VehicleStatus | null }) {
                 <span className="vc-chip-label">{t('vehicle.card.mission')}</span>
                 {hasMission && <span className="vc-dot" />}
                 {hasMission == null ? '—' : t(hasMission ? 'vehicle.card.onMission' : 'vehicle.card.idle')}
-                {/* action_process 原字串；滑過整個 tag 顯示中文說明 */}
-                {action && <span className="vc-action">{action}</span>}
+                {/* action_process 原始代碼；滑過整個 tag 顯示中文說明 */}
+                {actions.length > 0 && <span className="vc-action">{actions.join(' + ')}</span>}
               </span>
             </div>
 

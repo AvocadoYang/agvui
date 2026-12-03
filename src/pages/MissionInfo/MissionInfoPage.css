@@ -60,6 +60,14 @@
   color: var(--app-text-muted);
   font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
 }
+.mi-action-plus {
+  margin: 0 8px;
+  color: var(--app-text-muted);
+  font-weight: 400;
+}
+.mi-action-item {
+  white-space: nowrap;
+}
 .mi-action-value.is-empty {
   color: var(--app-text-muted);
 }

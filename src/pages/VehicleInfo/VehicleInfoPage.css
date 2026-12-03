@@ -177,7 +177,7 @@
   border-color: var(--app-error);
   background: var(--app-error-soft);
 }
-/* action_process 原字串 */
+/* action_process 原始代碼（多個動作用 + 串起來） */
 .vc-action {
   margin-left: 2px;
   padding: 0 6px;
@@ -421,16 +421,25 @@
 .vc-figure {
   display: block;
 }
-/* 逐格：所有圖疊在一起，只顯示目前那格 */
-.vc-frames {
+/* 側視圖：分層圖疊在一起（每張同尺寸、透明背景），像素圖放大不模糊 */
+.vc-layers {
   display: grid;
 }
-.vc-frames img {
+.vc-layers img {
   grid-area: 1 / 1;
-  visibility: hidden;
+  image-rendering: pixelated;
 }
-.vc-frames img.is-active {
-  visibility: visible;
+/* 自旋立體圖：畫布上方留給升起的夾具，所以圖貼齊底部、放大到車身跟其他圖差不多大，上方空白可超出框 */
+.vc-avatar .vc-layers.is-spin3d {
+  width: 84px;
+  height: 72px;
+}
+.vc-avatar .vc-layers.is-spin3d img {
+  align-self: end;
+  justify-self: center;
+  width: auto;
+  height: 82px;
+}
 }
 
 /* 前進 / 後退：車身前後晃 + 地面虛線往反方向流 */
@@ -485,34 +494,6 @@
 @keyframes vc-ground-backward {
   to {
     background-position: -14px 0;
-  }
-}
-
-/* 影像辨識：右上角相機閃爍 */
-.vc-camera {
-  display: block;
-}
-.vc-camera-badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: 12px;
-  color: #fff;
-  background: var(--app-primary);
-  animation: vc-cam 1.2s ease-in-out infinite;
-}
-@keyframes vc-cam {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(22, 119, 255, 0.55);
-  }
-  60% {
-    box-shadow: 0 0 0 6px rgba(22, 119, 255, 0);
   }
 }
 
@@ -636,8 +617,7 @@
   .vc-target-pin,
   .vc-avatar.is-idle img,
   .vc-move img,
-  .vc-avatar.is-moving::after,
-  .vc-camera-badge {
+  .vc-avatar.is-moving::after {
     animation: none;
   }
 }

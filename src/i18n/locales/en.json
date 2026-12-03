@@ -172,21 +172,19 @@
       }
     },
     "actions": {
+      "charge": "Charging",
       "F": "Forward",
       "B": "Backward",
-      "FH": "Forward + fork adjust",
-      "BH": "Backward + fork adjust",
-      "H": "Fork adjust",
-      "S": "Spin",
-      "SH": "Spin + fork adjust",
+      "spin": "Spin",
       "tilt": "Adjust tilt",
       "clamp": "Adjust clamp",
       "fork_height": "Adjust height",
-      "verity_cargo": "Cargo classification",
-      "cargo_limit": "Cargo height check",
-      "charge": "Charging",
-      "load": "Load",
-      "offload": "Offload"
+      "pallet_detection": "Pallet detection",
+      "baffle": "Baffle calibration",
+      "shelf_detection": "Shelf detection",
+      "blind_fork": "Blind fork",
+      "straight_backward": "Straight backward",
+      "wait": "Wait"
     }
   },
   "log": {

@@ -172,21 +172,19 @@
       }
     },
     "actions": {
+      "charge": "充電",
       "F": "前進",
       "B": "後退",
-      "FH": "前進加枒杈調整",
-      "BH": "後退加枒杈調整",
-      "H": "枒杈調整",
-      "S": "旋轉",
-      "SH": "旋轉加枒杈調整",
+      "spin": "自旋",
       "tilt": "調整傾角",
       "clamp": "調整夾具",
       "fork_height": "調整高度",
-      "verity_cargo": "影像貨物分類",
-      "cargo_limit": "貨物高度檢測",
-      "charge": "充電",
-      "load": "取貨",
-      "offload": "放貨"
+      "pallet_detection": "棧板辨識",
+      "baffle": "擋板校正",
+      "shelf_detection": "貨架檢測",
+      "blind_fork": "盲走",
+      "straight_backward": "直走",
+      "wait": "等待"
     }
   },
   "log": {

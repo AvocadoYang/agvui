@@ -35,26 +35,41 @@ export interface TopicDef<Raw, T> {
 
 /** 解析 std_msgs/String 裡的 JSON，壞掉的訊息回傳 undefined（略過，不覆蓋舊值） */
 /**
- * action_process 可能是字串 "F"，也可能是帶參數的物件 { fork_height: { is_define_height, height } }。
- * 統一轉成 { action: 代碼字串, params: 參數物件 }，避免 UI 對物件呼叫 .trim() 而 crash。
+ * action_process 是目前同時執行中的動作清單，例如 ["F", "fork_height", "clamp"]。
+ * 清單裡的元素可能是字串，也可能是帶參數的物件 { fork_height: { is_define_height, height } }；
+ * 舊格式的單一字串 / 物件也接受。統一轉成 { actions: 代碼陣列, params: 代碼 → 參數 }，
+ * 避免 UI 對非字串呼叫 .trim() 而 crash。
  */
-export function normalizeActionProcess(v: unknown): { action: string; params?: Record<string, unknown> } {
-  if (typeof v === 'string') return { action: v.trim() }
-  if (v && typeof v === 'object' && !Array.isArray(v)) {
-    const [key] = Object.keys(v)
-    if (key == null) return { action: '' }
-    const params = (v as Record<string, unknown>)[key]
-    return {
-      action: key.trim(),
-      params: params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined,
+export function normalizeActionProcess(v: unknown): {
+  actions: string[]
+  params?: Record<string, Record<string, unknown>>
+} {
+  const actions: string[] = []
+  const params: Record<string, Record<string, unknown>> = {}
+  const add = (item: unknown) => {
+    if (typeof item === 'string') {
+      const code = item.trim()
+      if (code) actions.push(code)
+    } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+      for (const [key, value] of Object.entries(item)) {
+        const code = key.trim()
+        if (!code) continue
+        actions.push(code)
+        if (value && typeof value === 'object') params[code] = value as Record<string, unknown>
+      }
+    } else if (item != null) {
+      add(String(item))
     }
   }
-  return { action: v == null ? '' : String(v) }
+  if (Array.isArray(v)) v.forEach(add)
+  else add(v)
+  const unique = [...new Set(actions)]
+  return Object.keys(params).length ? { actions: unique, params } : { actions: unique }
 }
 
 function withAction<T extends { action_process?: unknown }>(obj: T): T {
-  const { action, params } = normalizeActionProcess(obj.action_process)
-  return { ...obj, action_process: action, action_params: params }
+  const { actions, params } = normalizeActionProcess(obj.action_process)
+  return { ...obj, action_process: actions, action_params: params }
 }
 
 function parseJsonString<T>(raw: StdString): T | undefined {

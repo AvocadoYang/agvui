@@ -11,12 +11,13 @@
   /mission_control/write/status                std_msgs/String (JSON)
   /hdl_odom                                    nav_msgs/Odometry
 
-假任務會一直循環：待命 → 前進 → 旋轉 → 取貨 → 後退 → 放貨 → 充電 → 待命 …
+假任務會一直循環：待命 → 前進 → 自旋 → 前進＋抬枒杈 → 棧板辨識 → … → 充電 → 待命 …
+action_process 發的是動作清單，例如 ["F", "fork_height"]
 欄位對照：src/ros/types.ts、src/cheat_sheet/*.jsonc
 
 用法：
   # ROS 跑在 docker 容器（預設 ros-noetic）裡、本機沒裝 ROS：
-  npm run mock:ros -- --action S                       # 參數同下，會在容器裡執行
+  npm run mock:ros -- --action spin                    # 參數同下，會在容器裡執行
 
   source /opt/ros/noetic/setup.zsh
   source ~/cor_ws/devel/setup.zsh      # 有 kenmec_fork_socket 才能發 mission feedback，沒有會自動略過
@@ -25,11 +26,13 @@
   /usr/bin/python3 scripts/mock_ros.py --demo          # 加上輪流出現的異常、警報、錯誤訊息
   /usr/bin/python3 scripts/mock_ros.py --step 6        # 每個任務步驟停留 6 秒（預設 4）
 
-  # 只模擬指定動作（看車輛卡片的動畫用），每個動作停留 --step 秒後換下一個
-  /usr/bin/python3 scripts/mock_ros.py --action S                  # 一直旋轉
-  /usr/bin/python3 scripts/mock_ros.py --action F,B,clamp          # 依序輪播
-  /usr/bin/python3 scripts/mock_ros.py --action all --step 3       # 所有動作輪播
-  /usr/bin/python3 scripts/mock_ros.py --action list               # 列出可用的動作代碼
+  # 只模擬指定動作（看車輛卡片的動畫用），每一步停留 --step 秒後換下一步
+  # 逗號 = 下一步，+ = 同時進行
+  /usr/bin/python3 scripts/mock_ros.py --action spin                          # 一直自旋
+  /usr/bin/python3 scripts/mock_ros.py --action F+fork_height+clamp           # 移動＋抬枒杈＋夾具同時
+  /usr/bin/python3 scripts/mock_ros.py --action F,B+tilt,pallet_detection     # 依序輪播
+  /usr/bin/python3 scripts/mock_ros.py --action all --step 3                  # 每個動作輪流
+  /usr/bin/python3 scripts/mock_ros.py --action list                          # 列出可用的動作代碼
 
   # 讓指定設備顯示未連線 / 未啟動（可跟其他參數一起用）
   /usr/bin/python3 scripts/mock_ros.py --off lidar3d,baffle          # 3D 光達、擋板未啟動
@@ -59,50 +62,69 @@ except ImportError:
 
 
 # ---------------------------------------------------------------------------
-# 假任務劇本：每一步停留 --step 秒
-# code = action_process（對照 types.ts MissionFeedback 上方註解）
+# 動作代碼（action_process 是清單，可同時多個動作；對照 types.ts MissionFeedback 上方註解）
+# code -> (operation.type, 前進速度, 轉彎速度, 牙叉高度 mm, 說明)
 # ---------------------------------------------------------------------------
-STEPS = [
-    # code,      operation.type, 前進速度, 轉彎速度, 牙叉高度 mm, 說明
-    (None, None, 0.0, 0.0, 0, "待命"),
-    ("F", "move", 0.8, 0.0, 0, "前進"),
-    ("S", "spin", 0.0, 0.5, 0, "旋轉"),
-    ("FH", "move", 0.3, 0.0, 300, "前進加枒杈調整"),
-    ("load", "load", 0.0, 0.0, 800, "取貨"),
-    ("B", "move", -0.5, 0.0, 800, "後退"),
-    ("SH", "spin", 0.0, -0.4, 600, "旋轉加枒杈調整"),
-    ("offload", "offload", 0.0, 0.0, 100, "放貨"),
-    ("fork_height", "fork", 0.0, 0.0, 0, "調整高度"),
-    ("charge", "charge", 0.0, 0.0, 0, "充電"),
-]
-
-# --action 可用的動作：code -> (operation.type, 前進速度, 轉彎速度, 牙叉高度 mm, 說明)
 ACTIONS = {
+    "charge": ("charge", 0.0, 0.0, 0, "充電"),
     "F": ("move", 0.8, 0.0, 0, "前進"),
     "B": ("move", -0.5, 0.0, 0, "後退"),
-    "FH": ("move", 0.3, 0.0, 300, "前進加枒杈調整"),
-    "BH": ("move", -0.3, 0.0, 300, "後退加枒杈調整"),
-    "S": ("spin", 0.0, 0.5, 0, "旋轉"),
-    "SH": ("spin", 0.0, -0.4, 600, "旋轉加枒杈調整"),
-    "H": ("fork", 0.0, 0.0, 500, "枒杈調整"),
-    "tilt": ("fork", 0.0, 0.0, 500, "調整傾角"),
-    "fork_height": ("fork", 0.0, 0.0, 800, "調整高度"),
-    "clamp": ("clamp", 0.0, 0.0, 500, "調整夾具"),
-    "verity_cargo": ("camera", 0.0, 0.0, 500, "影像貨物分類"),
-    "cargo_limit": ("camera", 0.0, 0.0, 500, "貨物高度檢測"),
-    "load": ("load", 0.0, 0.0, 800, "取貨"),
-    "offload": ("offload", 0.0, 0.0, 100, "放貨"),
-    "charge": ("charge", 0.0, 0.0, 0, "充電"),
+    "spin": ("spin", 0.0, 0.5, 0, "自旋"),
+    "tilt": ("fork", 0.0, 0.0, 500, "傾角"),
+    "clamp": ("clamp", 0.0, 0.0, 500, "夾具"),
+    "fork_height": ("fork", 0.0, 0.0, 800, "高度"),
+    "pallet_detection": ("camera", 0.0, 0.0, 0, "棧板辨識"),
+    "baffle": ("fork", 0.0, 0.0, 0, "擋板校正"),
+    "shelf_detection": ("camera", 0.0, 0.0, 800, "貨架檢測"),
+    "blind_fork": ("move", -0.3, 0.0, 0, "盲走"),
+    "straight_backward": ("move", -0.5, 0.0, 0, "直走"),
+    "wait": ("wait", 0.0, 0.0, 0, "等待"),
 }
 
 
+def combine(codes):
+    """動作代碼清單 → 一個步驟 (codes, operation.type, 前進速度, 轉彎速度, 牙叉高度, 說明)；None = 待命"""
+    if not codes:
+        return (None, None, 0.0, 0.0, 0, "待命")
+    specs = [ACTIONS[c] for c in codes]
+    op_type = specs[0][0]
+    vx = next((s[1] for s in specs if s[1]), 0.0)
+    wz = next((s[2] for s in specs if s[2]), 0.0)
+    height = max(s[3] for s in specs)
+    return (list(codes), op_type, vx, wz, height, "＋".join(s[4] for s in specs))
+
+
+def parse_step(spec):
+    """'F+fork_height+clamp' → ['F', 'fork_height', 'clamp']"""
+    return [c.strip() for c in spec.split("+") if c.strip()]
+
+
+# 假任務劇本：每一步停留 --step 秒，動作可以組合
+STEPS = [combine(None)] + [
+    combine(parse_step(spec))
+    for spec in [
+        "F",
+        "spin",
+        "F+fork_height",
+        "pallet_detection",
+        "blind_fork+fork_height",
+        "clamp+fork_height",
+        "B+tilt",
+        "shelf_detection+fork_height",
+        "straight_backward+baffle",
+        "wait",
+        "charge",
+    ]
+]
+
+
 def build_steps(spec):
-    """--action 參數 → 步驟清單（格式同 STEPS）"""
-    codes = list(ACTIONS) if spec == "all" else [c.strip() for c in spec.split(",") if c.strip()]
-    unknown = [c for c in codes if c not in ACTIONS]
-    if unknown or not codes:
+    """--action 參數 → 步驟清單（格式同 STEPS）。逗號分隔步驟，+ 串起同時進行的動作；all = 每個動作輪流"""
+    steps = [[c] for c in ACTIONS] if spec == "all" else [parse_step(s) for s in spec.split(",") if s.strip()]
+    unknown = sorted({c for step in steps for c in step if c not in ACTIONS})
+    if unknown or not steps:
         raise SystemExit(f"未知的動作代碼：{', '.join(unknown) or '(空)'}；可用：{', '.join(ACTIONS)}")
-    return [(c, *ACTIONS[c]) for c in codes]
+    return [combine(step) for step in steps]
 
 
 # --off 可用的設備（key 對照 src/pages/VehicleInfo/checks.ts）：
@@ -365,10 +387,10 @@ class MockRos:
         end = LOCATIONS[(self.goal_seq + 1) % len(LOCATIONS)]
         return name, start, end, f"mock-goal-{self.goal_seq}"
 
-    def operation(self, op_type, code):
+    def operation(self, op_type, codes):
         return {
             "type": op_type or "",
-            "control": [code] if code else [],
+            "control": codes or [],
             "wait": 0,
             "is_define_id": False,
             "id": 0,
@@ -441,9 +463,9 @@ class MockRos:
                 "warning_msg": warning_msg,
                 "warning_id": 101 if warning_msg else 0,
                 "warning": 1 if warning_msg else 0,
-                "debug": f"step {idx}: {code or 'idle'}",
+                "debug": f"step {idx}: {'+'.join(code) if code else 'idle'}",
                 "task_process": idx,
-                "action_process": code or "",
+                "action_process": code or [],
                 "charging": charging,
                 "cargo_status": 1 if 4 <= idx <= 7 else 0,
                 "heartbeat": int(rospy.get_time()) % 256,
@@ -452,7 +474,7 @@ class MockRos:
             "check": {
                 "isCancelSiganl": False,
                 "breakSignal": False,
-                "last_action_status": code or "",
+                "last_action_status": "+".join(code) if code else "",
                 "last_charge_status": charging,
                 "last_write_status": last_op,
             },
@@ -467,7 +489,7 @@ class MockRos:
         msg.status.goal_id.stamp = now
         msg.status.goal_id.id = goal_id if has_mission else ""
         msg.status.status = GoalStatus.ACTIVE if has_mission else GoalStatus.SUCCEEDED
-        msg.status.text = code or "idle"
+        msg.status.text = "+".join(code) if code else "idle"
         msg.feedback.feedback_json = json.dumps(
             {
                 "task_process": idx,
@@ -478,7 +500,7 @@ class MockRos:
                 "is_running": has_mission and progress < 0.9,
                 "cancel_task": False,
                 "task_status": has_mission,
-                "action_process": code or "",
+                "action_process": code or [],
             },
             ensure_ascii=False,
         )
@@ -505,7 +527,7 @@ class MockRos:
         idx, code, op_type, vx, wz, height, desc, progress = self.step(elapsed)
         has_mission = code is not None
         charging = op_type == "charge"
-        self.log_once("step", f"[mission] {idx}: {desc}" + (f" ({code})" if code else ""))
+        self.log_once("step", f"[mission] {idx}: {desc}" + (f" {code}" if code else ""))
 
         # 電量：充電時上升，其他時候慢慢掉
         rate = self.args.interval
@@ -533,7 +555,7 @@ def main():
     parser.add_argument(
         "--action",
         metavar="CODES",
-        help="只模擬指定動作，逗號分隔（例：S 或 F,B,clamp），all = 全部輪播，list = 列出代碼",
+        help="只模擬指定動作：逗號分隔步驟、+ 串起同時進行的動作（例：spin 或 F+fork_height,B+tilt），all = 每個動作輪流，list = 列出代碼",
     )
     parser.add_argument("--warnings", type=int, default=0, metavar="N", help="固定送出 N 則 error_info warning")
     parser.add_argument(
@@ -551,7 +573,7 @@ def main():
 
     if args.action == "list":
         for code, (_, _, _, _, desc) in ACTIONS.items():
-            print(f"  {code:<14}{desc}")
+            print(f"  {code:<20}{desc}")
         return
     if args.action:
         build_steps(args.action)  # 先檢查代碼，打錯字就不用等 ROS 初始化
@@ -560,7 +582,7 @@ def main():
     mock = MockRos(args)
     rospy.loginfo(
         f"mock_ros 開始發送：每 {args.interval}s，步驟 {args.step}s，demo={args.demo}，"
-        f"動作={','.join(s[0] for s in mock.steps if s[0]) if args.action else '預設劇本'}，"
+        f"動作={','.join('+'.join(s[0]) for s in mock.steps if s[0]) if args.action else '預設劇本'}，"
         f"未連線={','.join(mock.off) or '無'}"
     )
 

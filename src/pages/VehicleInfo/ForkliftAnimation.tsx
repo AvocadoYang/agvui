@@ -1,109 +1,73 @@
 import { useEffect, useState } from 'react'
 import { Tooltip } from 'antd'
-import { CameraFilled, EnvironmentFilled } from '@ant-design/icons'
+import { EnvironmentFilled } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useThemeMode } from '../../hooks/useThemeMode'
+import { frameFor, KNOWN_ACTIONS } from './actions'
+import { SPIN3D } from './spin3dMeta'
 
 /**
- * 車輛卡片上的叉車圖示，依 action_process 換圖 / 播動畫。
+ * 車輛卡片上的叉車圖示，依 action_process 動作清單疊圖層 / 播動畫，動作可以同時進行。
  *
- *   F / FH          前進：往車頭方向（左）晃 + 地面虛線往後流
- *   B / BH          後退：往枒杈方向（右），方向相反
- *   S / SH          旋轉：assets/spin 8 個角度輪播
- *   H / tilt / fork_height   枒杈升降：assets/forkAction 4 張來回播
- *   clamp           夾具升降：assets/clamp 6 張來回播
- *   verity_cargo / cargo_limit   影像辨識：靜態叉車 + 右上角相機
- *   其他 / 無任務    靜態圖（沒任務時微跳動）
- *   ROS / 資料沒進來 整個反灰
- *   移動中有終點      藍色座標立在車子前進方向的地板虛線上（前進在左、後退在右）
+ * 側視圖由 assets/forklift 的分層圖疊成（scripts/gen_forklift_sprites.py 產生），每個動作只管自己那層：
+ *   F / B / blind_fork / straight_backward   整台前後晃 + 地面虛線流動（前進往左、其餘往右）
+ *   fork_height        牙叉台車升降 4 段來回
+ *   tilt               牙叉傾角 3 段來回
+ *   clamp              夾具門架 + 貨箱，夾臂 6 段來回
+ *   pallet_detection   地上棧板 + 掃描光束
+ *   shelf_detection    右側貨架 + 掃描光束
+ *   baffle             牙叉上的擋板前後滑動
+ *   charge             車頂閃電閃爍
+ *   spin               改用立體圖（assets/spin3d）8 個角度輪播，牙叉 / 夾具 / 擋板等零件照樣動，
+ *                      充電、棧板 / 貨架偵測改成上方不跟著轉的小圖示
+ *   wait / 無任務       靜態 45° 圖（沒任務時微跳動）
+ *   ROS / 資料沒進來    整個反灰
+ *   移動中有終點        藍色座標立在車子前進方向的地板虛線上（前進在左、後退在右）
  *   error_info 有 warning      黃黑標誌 + 黃光
  *   定位異常 / 異常回饋      紅白標誌 + 紅光（優先）；設備斷線不會觸發
  *
  * 每組圖都有 light / dark 兩版，跟著主題切換。
+ * 動作 → 圖層的對應在 actions.ts 的 frameFor()，所有組合可用 scripts/check-forklift-combos.ts 檢查。
  */
 
 type Theme = 'light' | 'dark'
 
-const glob = {
-  spin: import.meta.glob<string>('../../assets/spin/*.png', { eager: true, import: 'default' }),
-  fork: import.meta.glob<string>('../../assets/forkAction/*.png', { eager: true, import: 'default' }),
-  clamp: import.meta.glob<string>('../../assets/clamp/*.png', { eager: true, import: 'default' }),
+const STILL = import.meta.glob<string>('../../assets/spin/*_045.png', { eager: true, import: 'default' })
+const LAYERS = import.meta.glob<string>(['../../assets/forklift/*/*.png', '../../assets/spin3d/*/*.png'], {
+  eager: true,
+  import: 'default',
+})
+
+/** 靜止時用 45° 斜角的那張 */
+const still = (theme: Theme) => STILL[`../../assets/spin/kenmec_forklift_spin_${theme}_045.png`]
+/** src = <資料夾>/<檔名>，例如 forklift/body、spin3d/fork_a1_h0_t0 */
+const layer = (theme: Theme, src: string) => {
+  const [folder, name] = src.split('/')
+  return LAYERS[`../../assets/${folder}/${theme}/${name}.png`]
 }
 
-/** 依檔名排序（檔名已含 000~315、frame1~frameN），並只取該主題的圖 */
-function frames(files: Record<string, string>, theme: Theme) {
-  return Object.keys(files)
-    .filter((path) => path.includes(`_${theme}_`))
-    .sort()
-    .map((path) => files[path])
+// 先把所有分層圖載進快取，切換圖層時才不會閃
+if (typeof window !== 'undefined') {
+  for (const src of Object.values(LAYERS)) new Image().src = src
 }
-
-const FRAMES = {
-  light: { spin: frames(glob.spin, 'light'), fork: frames(glob.fork, 'light'), clamp: frames(glob.clamp, 'light') },
-  dark: { spin: frames(glob.spin, 'dark'), fork: frames(glob.fork, 'dark'), clamp: frames(glob.clamp, 'dark') },
-}
-
-/** 靜止時用 45° 斜角的那張；前進 / 後退 / 影像辨識用側面 frame2 */
-const pick = (list: string[], name: string) => list.find((src) => src.includes(name)) ?? list[0]
-const still = (theme: Theme) => pick(FRAMES[theme].spin, '_045')
-const side = (theme: Theme) => pick(FRAMES[theme].fork, 'nocargo_frame2')
 
 const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-type Anim =
-  | { kind: 'still'; src: string }
-  | { kind: 'move'; src: string; dir: 'forward' | 'backward' }
-  | { kind: 'frames'; frames: string[]; interval: number; pingpong: boolean }
-  | { kind: 'camera'; src: string }
+const TICK_MS = 50
 
-function animFor(action: string | null | undefined, theme: Theme): Anim {
-  const f = FRAMES[theme]
-  switch (action) {
-    case 'F':
-    case 'FH':
-      return { kind: 'move', src: side(theme), dir: 'forward' }
-    case 'B':
-    case 'BH':
-      return { kind: 'move', src: side(theme), dir: 'backward' }
-    case 'S':
-    case 'SH':
-      return { kind: 'frames', frames: f.spin, interval: 350, pingpong: false }
-    case 'H':
-    case 'tilt':
-    case 'fork_height':
-      return { kind: 'frames', frames: f.fork, interval: 250, pingpong: true }
-    case 'clamp':
-      return { kind: 'frames', frames: f.clamp, interval: 180, pingpong: true }
-    case 'verity_cargo':
-    case 'cargo_limit':
-      return { kind: 'camera', src: side(theme) }
-    default:
-      return { kind: 'still', src: still(theme) }
-  }
-}
-
-/** 逐格輪播；所有圖都先疊好只切換顯示，換格時不會閃 */
-function FrameLoop({ frames, interval, pingpong }: { frames: string[]; interval: number; pingpong: boolean }) {
-  const [tick, setTick] = useState(0)
-
+/** 有動畫時每 TICK_MS 更新一次經過時間；key 變了（換動作組合）就從 0 開始，key = null 表示不播 */
+function useElapsed(key: string | null) {
+  const [ms, setMs] = useState(0)
   useEffect(() => {
-    if (reducedMotion || frames.length < 2) return
-    const id = setInterval(() => setTick((n) => n + 1), interval)
-    return () => clearInterval(id)
-  }, [frames.length, interval])
-
-  const n = frames.length
-  const period = pingpong ? Math.max(1, 2 * n - 2) : n
-  const i = tick % period
-  const index = i < n ? i : period - i
-
-  return (
-    <span className="vc-frames">
-      {frames.map((src, k) => (
-        <img key={src} src={src} alt="" className={k === index ? 'is-active' : undefined} />
-      ))}
-    </span>
-  )
+    if (key == null || reducedMotion) return
+    const start = performance.now()
+    const id = setInterval(() => setMs(performance.now() - start), TICK_MS)
+    return () => {
+      clearInterval(id)
+      setMs(0)
+    }
+  }, [key])
+  return ms
 }
 
 export type AlertLevel = 'error' | 'warning'
@@ -127,7 +91,8 @@ function WarningSign({ level }: { level: AlertLevel }) {
 }
 
 interface Props {
-  action: string | null | undefined
+  /** 目前同時執行中的動作（已去掉 wait） */
+  actions: readonly string[]
   label?: string
   /** ROS 或資料沒進來：整個反灰、不播動畫 */
   offline?: boolean
@@ -142,7 +107,7 @@ interface Props {
 }
 
 export function ForkliftAnimation({
-  action,
+  actions,
   label,
   offline = false,
   idle = false,
@@ -153,47 +118,45 @@ export function ForkliftAnimation({
   const { t } = useTranslation()
   const { isDark } = useThemeMode()
   const theme: Theme = isDark ? 'dark' : 'light'
-  const anim = animFor(offline ? null : action, theme)
+
+  const active = offline ? [] : actions.filter((a) => KNOWN_ACTIONS.has(a))
+  // 換動作組合時從第一格重新播
+  const ms = useElapsed(active.length ? [...active].sort().join('+') : null)
+  const frame = frameFor(active, ms)
+  const { kind, dir } = frame
 
   let content
-  switch (anim.kind) {
-    case 'move':
-      content = (
-        <span className={`vc-move is-${anim.dir}`}>
-          <img src={anim.src} alt="" />
-        </span>
-      )
-      break
-    case 'frames':
-      // key：換動作或主題時從第一格重新播
-      content = <FrameLoop key={`${action}-${theme}`} {...anim} />
-      break
-    case 'camera':
-      content = (
-        <span className="vc-camera">
-          <img src={anim.src} alt="" />
-          <span className="vc-camera-badge">
-            <CameraFilled />
-          </span>
-        </span>
-      )
-      break
-    default:
-      content = <img src={anim.src} alt="" />
+  if (kind === 'still') {
+    content = <img src={still(theme)} alt="" />
+  } else {
+    content = (
+      <span className={`vc-layers is-${kind}`}>
+        {frame.layers.map(({ src, lift }) => (
+          // key 用圖層種類（去掉角度、格數），換格時只換 src、不重建 img
+          <img
+            key={src.split('_')[0]}
+            src={layer(theme, src)}
+            alt=""
+            style={lift ? { translate: `0 ${-lift * SPIN3D.liftPercent}%` } : undefined}
+          />
+        ))}
+      </span>
+    )
   }
+  if (dir) content = <span className={`vc-move is-${dir}`}>{content}</span>
 
   const alert = alertLevel != null
   const classes = ['vc-avatar']
   if (offline) classes.push('is-offline')
-  else if (idle && anim.kind === 'still') classes.push('is-idle')
+  else if (idle && kind === 'still') classes.push('is-idle')
   if (alert) classes.push('is-alert', `is-${alertLevel}`)
   // 地板虛線畫在整個 avatar 底部，從車子一路延伸到終點
-  if (anim.kind === 'move') classes.push('is-moving', `is-${anim.dir}`)
+  if (dir) classes.push('is-moving', `is-${dir}`)
 
   // 終點只在移動動畫時顯示，放在前進方向那一側
   const target =
-    anim.kind === 'move' && destination ? (
-      <span className={`vc-target is-${anim.dir}`} title={t('vehicle.card.destination', { end: destination })}>
+    dir && destination ? (
+      <span className={`vc-target is-${dir}`} title={t('vehicle.card.destination', { end: destination })}>
         <span className="vc-target-name">{destination}</span>
         <EnvironmentFilled className="vc-target-pin" />
       </span>

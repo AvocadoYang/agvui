@@ -30,8 +30,8 @@ export default function MissionInfoPage() {
   const ms = write?.action?.mission_status
   const state = write?.write ? missionState(write.write) : null
   const hasMission = useHasMission()
-  // 後端任務結束後不會清空 action_process，沒任務時不顯示殘留的動作
-  const currentAction = hasMission ? feedback?.action_process?.trim() : undefined
+  // 後端任務結束後不會清空 action_process，沒任務時不顯示殘留的動作；wait 不顯示
+  const currentActions = hasMission ? (feedback?.action_process ?? []).filter((a) => a !== 'wait') : []
 
   return (
     <div className="mi-page">
@@ -57,11 +57,16 @@ export default function MissionInfoPage() {
       >
         <div className="mi-action">
           <span className="mi-action-label">{t('mission.status.currentAction')}</span>
-          {currentAction ? (
+          {currentActions.length > 0 ? (
             <span className="mi-action-value">
-              {/* 代碼對照見 types.ts MissionFeedback 上方註解；沒翻譯的代碼直接顯示原文 */}
-              {t(`mission.actions.${currentAction}`, { defaultValue: currentAction })}
-              {i18n.exists(`mission.actions.${currentAction}`) && <span className="mi-action-code">{currentAction}</span>}
+              {/* 動作可同時進行；代碼對照見 types.ts MissionFeedback 上方註解，沒翻譯的代碼直接顯示原文 */}
+              {currentActions.map((a, i) => (
+                <span key={a} className="mi-action-item">
+                  {i > 0 && <span className="mi-action-plus">+</span>}
+                  {t(`mission.actions.${a}`, { defaultValue: a })}
+                  {i18n.exists(`mission.actions.${a}`) && <span className="mi-action-code">{a}</span>}
+                </span>
+              ))}
             </span>
           ) : (
             <span className="mi-action-value is-empty">{feedback ? t('mission.status.noAction') : '—'}</span>

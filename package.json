@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "mock:ros": "sh scripts/mock-ros-docker.sh"
+    "mock:ros": "sh scripts/mock-ros-docker.sh",
+    "check:forklift": "node scripts/check-forklift-combos.ts"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",

@@ -105,8 +105,8 @@ export interface MissionReadStatus {
     warning: number
     debug: string
     task_process: number
-    action_process: string // parse 時已正規化成代碼字串
-    action_params?: Record<string, unknown> // action_process 為物件時附帶的參數
+    action_process: string[] // 同時執行中的動作代碼，parse 時已正規化成字串陣列
+    action_params?: Record<string, Record<string, unknown>> // 代碼 → 帶參數動作的參數
     charging: boolean
     cargo_status: number
     heartbeat: number
@@ -298,10 +298,11 @@ export interface VehicleStatus {
 
 
 /**
- * move : F 前進, B後退, FH 前進加枒杈調整, BH 後退加枒杈調整
- * spin : S 選轉, SH 選轉加枒杈調整
- * fork : tilt 調整傾角, clamp 調整夾具, fork_height 調整高度
- * cargo: verity_cargo 影像貨物分類, cargo_limit 貨物高度檢測
+ * action_process = 目前同時執行中的動作清單（可組合，例如 ["F", "fork_height", "clamp"]）
+ *   charge 充電, F 前進, B 後退, spin 自旋
+ *   tilt 傾角（枒杈調整傾斜角）, clamp 夾具（調整夾具高度）, fork_height 高度
+ *   pallet_detection 棧板辨識, baffle 擋板校正, shelf_detection 貨架檢測
+ *   blind_fork 盲走（視為移動）, straight_backward 直走（視為移動）, wait 等待（忽略）
  */
 
 /** feedback 內容 */
@@ -313,10 +314,10 @@ export interface MissionFeedback {
   warning_msg: string
   is_running: boolean
   cancel_task: boolean
-  /** 車輛正在執行的動作 (即時的)。原始訊息可能是 "F" 或 { fork_height: {...} }，parse 時統一轉成代碼字串 */
-  action_process: string
-  /** action_process 為物件時附帶的參數，例如 { is_define_height: 'custom', height: 350 } */
-  action_params?: Record<string, unknown>
+  /** 車輛正在執行的動作清單 (即時的)。元素可能是 "F" 或 { fork_height: {...} }，parse 時統一轉成代碼字串陣列 */
+  action_process: string[]
+  /** 帶參數的動作：代碼 → 參數，例如 { fork_height: { is_define_height: 'custom', height: 350 } } */
+  action_params?: Record<string, Record<string, unknown>>
   task_status: boolean
   [key: string]: unknown
 }
