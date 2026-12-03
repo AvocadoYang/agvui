@@ -581,6 +581,76 @@
     filter: drop-shadow(0 0 7px rgba(var(--vc-glow), 0.95));
   }
 }
+/* 棧板辨識：右上角相機徽章（左上是警示標誌），鏡頭像快門一樣閃、紅點閃爍、外圈光環往外擴 */
+.vc-camera-badge {
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 1.5px solid var(--app-primary);
+  border-radius: 50%;
+  color: var(--app-primary);
+  background: var(--app-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  line-height: 0;
+  animation: vc-camera-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.vc-camera-badge::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1.5px solid var(--app-primary);
+  border-radius: 50%;
+  opacity: 0;
+  animation: vc-camera-ring 1.8s ease-out infinite;
+}
+.vc-camera-lens {
+  animation: vc-camera-shutter 1.8s ease-in-out infinite;
+}
+.vc-camera-rec {
+  animation: vc-camera-rec 1s steps(1) infinite;
+}
+@keyframes vc-camera-in {
+  from {
+    transform: scale(0);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes vc-camera-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+/* 每輪開頭鏡頭閃白一下，像在拍照 */
+@keyframes vc-camera-shutter {
+  0%,
+  12%,
+  100% {
+    fill: currentColor;
+  }
+  4% {
+    fill: #fff;
+  }
+}
+@keyframes vc-camera-rec {
+  50% {
+    opacity: 0.15;
+  }
+}
+
 .vc-alert-badge {
   position: absolute;
   top: -8px;
@@ -613,6 +683,10 @@
     filter: drop-shadow(0 0 5px rgba(var(--vc-glow), 0.8));
   }
   .vc-alert-badge,
+  .vc-camera-badge,
+  .vc-camera-badge::after,
+  .vc-camera-lens,
+  .vc-camera-rec,
   .vc-target-pin,
   .vc-avatar.is-idle img,
   .vc-move img,

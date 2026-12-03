@@ -14,7 +14,7 @@ import { SPIN3D } from './spin3dMeta'
  *   fork_height        牙叉台車升降 4 段來回
  *   tilt               牙叉傾角 3 段來回
  *   clamp              夾具門架 + 貨箱，夾臂 6 段來回
- *   pallet_detection   地上棧板 + 掃描光束
+ *   pallet_detection   地上棧板 + 掃描光束，右上角另有相機徽章（快門閃 + 錄影紅點 + 外擴光環）
  *   shelf_detection    右側貨架 + 掃描光束
  *   baffle             牙叉上的擋板前後滑動
  *   charge             車頂閃電閃爍
@@ -68,6 +68,20 @@ function useElapsed(key: string | null) {
     }
   }, [key])
   return ms
+}
+
+/** 相機徽章（pallet_detection）：鏡頭會閃、右上紅點閃爍 */
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden focusable="false">
+      <path d="M8.2 7 9.6 4.8a1 1 0 0 1 .85-.47h3.1a1 1 0 0 1 .85.47L15.8 7Z" fill="currentColor" />
+      <rect x="3" y="6.6" width="18" height="13" rx="3" fill="currentColor" />
+      <circle cx="12" cy="13.1" r="4.3" fill="var(--app-surface)" />
+      <circle className="vc-camera-lens" cx="12" cy="13.1" r="2.6" fill="currentColor" />
+      <circle cx="13.1" cy="12" r="0.85" fill="#fff" />
+      <circle className="vc-camera-rec" cx="18" cy="9.2" r="1.15" fill="#ff4d4f" />
+    </svg>
+  )
 }
 
 export type AlertLevel = 'error' | 'warning'
@@ -124,6 +138,7 @@ export function ForkliftAnimation({
   const ms = useElapsed(active.length ? [...active].sort().join('+') : null)
   const frame = frameFor(active, ms)
   const { kind, dir } = frame
+  const detecting = active.includes('pallet_detection')
 
   let content
   if (kind === 'still') {
@@ -170,6 +185,11 @@ export function ForkliftAnimation({
         <span className="vc-figure" role="img" aria-label={label}>
           {content}
         </span>
+        {detecting && (
+          <span className="vc-camera-badge" role="img" aria-label={t('mission.actions.pallet_detection')}>
+            <CameraIcon />
+          </span>
+        )}
         {alertLevel && (
           <Tooltip
             title={
