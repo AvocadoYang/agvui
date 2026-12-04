@@ -153,15 +153,6 @@ export const useErrorInfo = (opts?: UseRosTopicOptions) => useRosTopic(TOPICS.er
 /** /hdl_odom：位置 x、y 與 yaw（預設 rosbridge 節流 100ms） */
 export const useRobotPose = (opts?: UseRosTopicOptions) => useRosTopic(TOPICS.odom, opts)
 
-/** /transform_probability：NDT 比對分數 */
-export const useNdtScore = (opts?: UseRosTopicOptions) => useRosTopic(TOPICS.transformProbability, opts)
-
-/** /kenmec_fork/localization_check：true = 定位異常 */
-export const useLocalizationCheck = (opts?: UseRosTopicOptions) => useRosTopic(TOPICS.localizationCheck, opts)
-
-/** /kenmec_fork/web_scan_2d：給地圖頁疊圖用的 2D 點雲（enabled=false 時車端節點也會停止處理） */
-export const useWebScan2d = (opts?: UseRosTopicOptions) => useRosTopic(TOPICS.webScan2d, opts)
-
 /** 一次拿齊常用狀態（整理自舊版 RobotState 元件） */
 export function useAgvStatus() {
   const { connected } = useRos()
