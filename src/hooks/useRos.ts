@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { Topic } from 'roslib'
+import { Topic, type Ros } from 'roslib'
 import { RosContext, type RosContextValue } from '../ros/RosContext'
 import { TOPICS, type TopicDef } from '../ros/topics'
 
@@ -13,6 +13,51 @@ export function useRos(): RosContextValue {
 interface UseRosTopicOptions {
   /** false 時暫停訂閱 */
   enabled?: boolean
+}
+
+/**
+ * 同一條連線上，同名 topic 只建一個 Topic 實例，所有元件共用。
+ *
+ * roslib 每個 Topic 實例都會各自向 rosbridge 訂閱一次（rosbridge 就每筆送 N 份），
+ * 而收到的訊息是依 topic 名稱在 ros 上廣播給所有同名實例，所以 N 個元件各自 new Topic
+ * 時，每筆訊息會觸發 N×N 次 handler。共用一個實例後只訂閱一次：
+ * subscribe(handler) 只是多掛一個 listener，unsubscribe(handler) 要等最後一個 listener
+ * 移除才真的向 rosbridge 退訂，之後再 subscribe 會重新訂閱，所以實例可以一直留著。
+ *
+ * key 只用名稱（不含節流等參數）：同名但參數不同的兩個實例照樣會收到彼此的訊息，
+ * 分開建沒有意義。同一個名稱請只在 TOPICS 定義一次。
+ */
+const sharedTopics = new WeakMap<Ros, Map<string, Topic<unknown>>>()
+
+function getSharedTopic<Raw>(
+  ros: Ros,
+  {
+    name,
+    messageType,
+    throttleRate = 0,
+    compression = 'none',
+  }: Pick<TopicDef<Raw, unknown>, 'name' | 'messageType' | 'throttleRate' | 'compression'>,
+): Topic<Raw> {
+  let byName = sharedTopics.get(ros)
+  if (!byName) {
+    byName = new Map()
+    sharedTopics.set(ros, byName)
+  }
+  let topic = byName.get(name)
+  if (!topic) {
+    topic = new Topic<unknown>({
+      ros,
+      name,
+      messageType,
+      compression,
+      throttle_rate: throttleRate,
+      // 有節流時 rosbridge 只留最新一筆、照間隔送：拿到的永遠是最新值。
+      // 只設 throttle_rate 的話，間隔內的訊息直接丟，送來的不一定是最新的。
+      queue_length: throttleRate > 0 ? 1 : 0,
+    })
+    byName.set(name, topic)
+  }
+  return topic as Topic<Raw>
 }
 
 /**
@@ -32,14 +77,14 @@ export function useRosTopic<Raw, T>(
     parseRef.current = def.parse
   }, [def.parse])
 
-  const { name, messageType, throttleRate = 0, compression = 'none' } = def
+  const { name, messageType, throttleRate, compression } = def
 
   useEffect(() => {
     if (!ros || !enabled) return undefined
 
-    const topic = new Topic<Raw>({ ros, name, messageType, throttle_rate: throttleRate, compression })
+    const topic = getSharedTopic<Raw>(ros, { name, messageType, throttleRate, compression })
     const handler = (raw: Raw) => {
-        const parsed = parseRef.current(raw)
+      const parsed = parseRef.current(raw)
       if (parsed !== undefined) setValue(parsed)
     }
     topic.subscribe(handler)

@@ -27,7 +27,10 @@ export interface TopicDef<Raw, T> {
   name: string
   messageType: string
   parse: (raw: Raw) => T
-  /** rosbridge 端節流（ms），0 = 不節流 */
+  /**
+   * rosbridge 端節流（ms），0 = 不節流。設了之後 rosbridge 只留最新一筆、照間隔送（queue_length 1），
+   * 只適合「最新值就夠」的狀態 topic；feedback / result 這類一次性訊息不能設，落在間隔內的會被吃掉。
+   */
   throttleRate?: number
   /** rosbridge 傳輸壓縮；數值陣列多的 topic 用 'cbor'，直接收二進位 typed array */
   compression?: 'none' | 'cbor'
@@ -140,12 +143,14 @@ export const TOPICS = {
   ioInfo: {
     name: '/kenmec_fork/io_info',
     messageType: 'std_msgs/String',
+    throttleRate: 500,
     parse: (raw) => parseJsonString<IoInfo>(raw),
   } satisfies TopicDef<StdString, IoInfo | undefined>,
 
   vehicleStatus: {
     name: '/kenmec_fork/vehicle_status',
     messageType: 'std_msgs/String',
+    throttleRate: 500,
     parse: (raw) => {
       const v = parseJsonString<VehicleStatus>(raw)
       return v && { ...v, abnormal_feedback: normalizeAbnormalFeedback(v.abnormal_feedback) }
@@ -156,6 +161,7 @@ export const TOPICS = {
   hasMission: {
     name: '/kenmec_fork/has_mission',
     messageType: 'std_msgs/Bool',
+    throttleRate: 500,
     parse: (raw) => raw.data,
   } satisfies TopicDef<StdBool, boolean>,
 
@@ -173,6 +179,7 @@ export const TOPICS = {
   errorInfo: {
     name: '/kenmec_fork/error_info',
     messageType: 'std_msgs/String',
+    throttleRate: 500,
     parse: (raw) => parseJsonString<ErrorInfo>(raw),
   } satisfies TopicDef<StdString, ErrorInfo | undefined>,
 
