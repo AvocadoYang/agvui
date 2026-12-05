@@ -1,0 +1,17 @@
+[Unit]
+# qmm 的「RealSense Live Feed」視窗開在這個虛擬螢幕上：
+# 不會出現在實體螢幕（等於永遠最小化），但 agvui 仍能擷取畫面給 /vision 頁面
+Description=Virtual X display :99 for qmm (agvui vision)
+Before=agvui-server.service
+
+[Service]
+Type=simple
+# __USER__ 由 setup-agv.sh 換成實際帳號（跟跑 qmm 的同一個帳號）
+User=__USER__
+# 只開本機 unix socket（/tmp/.X11-unix/X99），不開 TCP
+ExecStart=/usr/bin/Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

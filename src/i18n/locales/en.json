@@ -11,6 +11,7 @@
     "vehicleInfo": "Vehicle Info",
     "detailInfo": "Details",
     "missionInfo": "Mission Info",
+    "vision": "Vision",
     "log": "Log"
   },
   "status": {
@@ -226,6 +227,73 @@
       "modeMaintenance": "Switched to maintenance mode",
       "rosConnected": "ROS connected",
       "rosDisconnected": "ROS disconnected"
+    }
+  },
+  "vision": {
+    "title": "Vision",
+    "notConfigured": "(QMM_RESULTS_DIR not set)",
+    "resultsUnavailable": "Cannot read detection results folder: {{dir}}",
+    "live": {
+      "title": "Live Feed",
+      "live": "Live {{fps}} fps",
+      "offline": "Offline",
+      "play": "Play",
+      "pause": "Pause",
+      "snapshot": "Download current frame",
+      "fullscreen": "Fullscreen",
+      "paused": "Paused",
+      "reconnecting": "Stream lost, reconnecting…",
+      "serverError": "Cannot reach server: {{msg}}",
+      "noFfmpeg": "ffmpeg is not installed on the host (sudo apt install ffmpeg)",
+      "noXwininfo": "xwininfo is not installed on the host (sudo apt install x11-utils)",
+      "noWindow": "Window \"{{title}}\" not found (display {{display}})\nMake sure the pallet detection program is running",
+      "notViewable": "The detection window is minimized, please restore it",
+      "note": "Captured from the detection program's \"{{title}}\" window; the camera is never accessed",
+      "mode": {
+        "window": "window capture",
+        "region": "screen region capture (shows whatever covers the window)"
+      }
+    },
+    "latest": {
+      "title": "Latest Result",
+      "empty": "No results yet"
+    },
+    "history": {
+      "title": "Detection History",
+      "refresh": "Refresh",
+      "total": "{{total}} results"
+    },
+    "detail": {
+      "title": "Result {{id}}",
+      "group": "{{name}} ({{count}} images)"
+    },
+    "result": {
+      "time": "Time",
+      "mode": "Mode",
+      "status": "Result",
+      "size": "W × H (mm)",
+      "width": "Pallet width",
+      "height": "Pallet height",
+      "success": "Success",
+      "failed": "Failed",
+      "noImage": "No image",
+      "allImages": "All images"
+    },
+    "mode": {
+      "mode1": "Mode1 Pallet",
+      "mode2": "Mode2 Gen",
+      "mode3": "Mode3 L-frame",
+      "unknown": "Unknown"
+    },
+    "kind": {
+      "pose_overlay": "Pose overlay",
+      "mode2_result": "Mode2 result",
+      "mode3_detection": "Mode3 detection",
+      "yolo_detection": "YOLO detection",
+      "block_centers": "Block centers",
+      "depth": "Depth",
+      "rgb": "Original",
+      "other": "Other"
     }
   }
 }

@@ -11,6 +11,7 @@
     "vehicleInfo": "車輛資訊",
     "detailInfo": "詳細資訊",
     "missionInfo": "任務資訊",
+    "vision": "影像辨識",
     "log": "紀錄"
   },
   "status": {
@@ -226,6 +227,73 @@
       "modeMaintenance": "切換為維修模式",
       "rosConnected": "ROS 已連線",
       "rosDisconnected": "ROS 連線中斷"
+    }
+  },
+  "vision": {
+    "title": "影像辨識",
+    "notConfigured": "（未設定 QMM_RESULTS_DIR）",
+    "resultsUnavailable": "讀不到辨識結果資料夾：{{dir}}",
+    "live": {
+      "title": "即時影像",
+      "live": "直播中 {{fps}} fps",
+      "offline": "未連線",
+      "play": "播放",
+      "pause": "暫停",
+      "snapshot": "下載目前畫面",
+      "fullscreen": "全螢幕",
+      "paused": "已暫停",
+      "reconnecting": "影像中斷，重新連線中…",
+      "serverError": "無法連到後端：{{msg}}",
+      "noFfmpeg": "主機沒有安裝 ffmpeg（sudo apt install ffmpeg）",
+      "noXwininfo": "主機沒有安裝 xwininfo（sudo apt install x11-utils）",
+      "noWindow": "找不到「{{title}}」視窗（display {{display}}）\n請確認棧板辨識程式已啟動",
+      "notViewable": "辨識程式視窗被最小化，請還原視窗",
+      "note": "畫面擷取自辨識程式的「{{title}}」視窗，不會連線或操作相機",
+      "mode": {
+        "window": "視窗擷取",
+        "region": "螢幕區域擷取（視窗被遮住時會拍到遮住的畫面）"
+      }
+    },
+    "latest": {
+      "title": "最新辨識結果",
+      "empty": "尚無辨識結果"
+    },
+    "history": {
+      "title": "辨識紀錄",
+      "refresh": "重新整理",
+      "total": "共 {{total}} 筆"
+    },
+    "detail": {
+      "title": "辨識結果 {{id}}",
+      "group": "{{name}}（{{count}} 張）"
+    },
+    "result": {
+      "time": "時間",
+      "mode": "模式",
+      "status": "結果",
+      "size": "寬 × 高 (mm)",
+      "width": "棧板寬",
+      "height": "棧板高",
+      "success": "成功",
+      "failed": "失敗",
+      "noImage": "無影像",
+      "allImages": "所有影像"
+    },
+    "mode": {
+      "mode1": "Mode1 棧板",
+      "mode2": "Mode2 Gen",
+      "mode3": "Mode3 L-frame",
+      "unknown": "未知"
+    },
+    "kind": {
+      "pose_overlay": "姿態疊圖",
+      "mode2_result": "Mode2 結果",
+      "mode3_detection": "Mode3 偵測",
+      "yolo_detection": "YOLO 偵測",
+      "block_centers": "Block 中心",
+      "depth": "深度圖",
+      "rgb": "原始影像",
+      "other": "其他"
     }
   }
 }

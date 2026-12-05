@@ -3,14 +3,16 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
+import vision
+
 WEB_ROOT = Path("/var/kenmec/agvui").resolve()
 INDEX = WEB_ROOT / "index.html"
 
 app = FastAPI()
 
-# 之後如果要加 API，寫在這段 catch-all 之前，例如：
-# @app.get("/api/status")
-# def status(): return {"ok": True}
+# API 要寫在 catch-all 之前
+# 影像辨識頁面：/api/vision/*（擷取 qmm 視窗畫面 + 唯讀辨識結果，不碰相機）
+app.include_router(vision.router)
 
 
 @app.get("/{full_path:path}")
@@ -48,7 +50,12 @@ def main():
     parser = argparse.ArgumentParser(description="AGV UI web server")
     parser.add_argument("-p", "--port", type=int, default=8080, help="監聽的 port（預設 8080）")
     parser.add_argument("--host", default="0.0.0.0", help="監聽的位址（預設 0.0.0.0）")
+    parser.add_argument("--qmm-results", help="qmm 的 results 資料夾（也可用環境變數 QMM_RESULTS_DIR）")
+    parser.add_argument("--display", help="qmm 視窗所在的 X display（預設 $DISPLAY 或 :0）")
+    parser.add_argument("--vision-fps", type=int, help="即時影像 fps（預設 10）")
     args = parser.parse_args()
+
+    vision.configure(results_dir=args.qmm_results, display=args.display, fps=args.vision_fps)
 
     if not INDEX.is_file():
         parser.exit(1, f"找不到 {INDEX}，請先部署前端檔案\n")

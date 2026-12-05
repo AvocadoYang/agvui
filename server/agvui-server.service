@@ -2,7 +2,8 @@
 Description=AGV UI web server (port 8064)
 # 等網路就緒再啟動，避免開機太早綁不到網卡
 Wants=network-online.target
-After=network-online.target
+# 用虛擬螢幕（--virtual-display）時，等 Xvfb 先起來；沒裝這個服務也不影響
+After=network-online.target agvui-xvfb.service
 
 [Service]
 Type=simple
@@ -12,10 +13,16 @@ ExecStart=/usr/local/bin/agvui-server --host 0.0.0.0 --port 8064
 Restart=always
 RestartSec=5
 
-# 不用 root 跑：每次啟動給一個臨時的系統帳號，只需要能讀 /var/kenmec/agvui
-DynamicUser=yes
-# onefile 執行檔會解壓到 /tmp，給它獨立的 /tmp
+# 影像辨識頁面設定（qmm results 路徑、X display…），見 agvui-server.env
+EnvironmentFile=-/etc/default/agvui-server
+
+# 用登入桌面的使用者身分跑（不是 root）：影像辨識要擷取 qmm 開在桌面上的視窗，
+# 需要該使用者的 X 授權，也要能讀 qmm 的 results 資料夾。
+# __USER__ 由 install-service.sh 換成實際帳號
+User=__USER__
+# onefile 執行檔會解壓到 /tmp，給它獨立的 /tmp；但 X 的 socket 在 /tmp/.X11-unix，要掛進來
 PrivateTmp=yes
+BindReadOnlyPaths=-/tmp/.X11-unix
 NoNewPrivileges=yes
 
 [Install]
